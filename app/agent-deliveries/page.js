@@ -72,11 +72,14 @@ export default function AgentDeliveriesPage() {
 
     const filteredCustomers = useMemo(() => {
         const search = customerSearch.trim().toLocaleLowerCase();
-        if (!search) return customers;
-        return customers.filter(customer => (
-            `${customer.name || ''} ${customer.address || ''}`.toLocaleLowerCase().includes(search)
-        ));
-    }, [customers, customerSearch]);
+        return customers.filter(customer => {
+            const matchesSearch = !search
+                || `${customer.name || ''} ${customer.address || ''}`.toLocaleLowerCase().includes(search);
+            const matchesProduct = !productFilter
+                || customer.items.some(item => String(item.product_id) === productFilter);
+            return matchesSearch && matchesProduct;
+        });
+    }, [customers, customerSearch, productFilter]);
 
     const productSummary = useMemo(() => {
         const summary = {};
