@@ -34,7 +34,7 @@ export async function GET() {
 
         const db = getDatabases();
         const today = new Date().toISOString().slice(0, 10);
-        const [customersRes, productsRes, deliveriesRes] = await Promise.all([
+        const [customersRes, productsRes, deliveriesRes, agentRoutesRes, routesRes] = await Promise.all([
             db.listDocuments(DATABASE_ID, COLLECTIONS.CUSTOMERS, [
                 Query.equal('agent_id', principal.agentId),
                 Query.equal('is_active', true),
@@ -45,10 +45,24 @@ export async function GET() {
                 Query.equal('delivery_date', today),
                 Query.limit(500),
             ]),
+            db.listDocuments(DATABASE_ID, COLLECTIONS.AGENT_ROUTES, [
+                Query.equal('agent_id', principal.agentId),
+                Query.limit(500),
+            ]),
+            db.listDocuments(DATABASE_ID, COLLECTIONS.ROUTES, [Query.limit(100)]),
         ]);
 
         const customerIds = new Set(customersRes.documents.map(customer => customer.$id));
         const productMap = new Map(productsRes.documents.map(product => [product.$id, product]));
+        const routeNameById = new Map(routesRes.documents.map(route => [String(route.$id), route.name]));
+        const routeIds = new Set([
+            ...agentRoutesRes.documents.map(route => route.route_id),
+            ...customersRes.documents.map(customer => customer.route_id),
+        ].filter(Boolean).map(String));
+        const routes = [...routeIds].map(id => ({
+            id,
+            name: routeNameById.get(id) || 'Unknown route',
+        }));
         const deliveryMap = new Map();
         const deliveriesByCustomer = new Map();
         deliveriesRes.documents
@@ -99,6 +113,8 @@ export async function GET() {
                 id: customer.$id,
                 name: customer.name,
                 address: customer.address || '',
+                route_id: customer.route_id || null,
+                route_name: routeNameById.get(String(customer.route_id)) || '',
                 items: [...subscribedItems, ...addedItems],
             };
         });
@@ -110,7 +126,7 @@ export async function GET() {
             price: Number(product.price) || 0,
         }));
 
-        return NextResponse.json({ date: today, customers, products });
+        return NextResponse.json({ date: today, customers, products, routes });
     } catch (error) {
         console.error('Agent delivery list failed:', error);
         return NextResponse.json({ error: 'Unable to load assigned deliveries' }, { status: 500 });

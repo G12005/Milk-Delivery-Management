@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { IconBarChart, IconSquare, IconCheckSquare, IconLoader } from '../components/Icons';
 
+const UNASSIGNED_ROUTE = '__unassigned__';
+
 async function fetchAssignedDeliveries() {
     const response = await fetch('/api/agent-deliveries');
     const data = await response.json();
@@ -12,6 +14,7 @@ async function fetchAssignedDeliveries() {
         date: data.date,
         customers: Array.isArray(data.customers) ? data.customers : [],
         products: Array.isArray(data.products) ? data.products : [],
+        routes: Array.isArray(data.routes) ? data.routes : [],
     };
 }
 
@@ -45,8 +48,10 @@ export default function AgentDeliveriesPage() {
     const router = useRouter();
     const [customers, setCustomers] = useState([]);
     const [products, setProducts] = useState([]);
+    const [routes, setRoutes] = useState([]);
     const [deliveryDate, setDeliveryDate] = useState('');
     const [customerSearch, setCustomerSearch] = useState('');
+    const [routeFilter, setRouteFilter] = useState('');
     const [productFilter, setProductFilter] = useState('');
     const [quantities, setQuantities] = useState({});
     const [loading, setLoading] = useState(true);
@@ -58,10 +63,16 @@ export default function AgentDeliveriesPage() {
 
     const loadDeliveries = async () => {
         try {
-            const { date, customers: assignedCustomers, products: availableProducts } = await fetchAssignedDeliveries();
+            const {
+                date,
+                customers: assignedCustomers,
+                products: availableProducts,
+                routes: availableRoutes,
+            } = await fetchAssignedDeliveries();
             setDeliveryDate(date);
             setCustomers(assignedCustomers);
             setProducts(availableProducts);
+            setRoutes(availableRoutes);
             setQuantities(getInitialQuantities(assignedCustomers));
         } catch (loadError) {
             setError(loadError.message);
@@ -73,13 +84,17 @@ export default function AgentDeliveriesPage() {
     const filteredCustomers = useMemo(() => {
         const search = customerSearch.trim().toLocaleLowerCase();
         return customers.filter(customer => {
+            const matchesRoute = !routeFilter
+                || (routeFilter === UNASSIGNED_ROUTE
+                    ? !customer.route_id
+                    : String(customer.route_id || '') === routeFilter);
             const matchesSearch = !search
                 || `${customer.name || ''} ${customer.address || ''}`.toLocaleLowerCase().includes(search);
             const matchesProduct = !productFilter
                 || customer.items.some(item => String(item.product_id) === productFilter);
-            return matchesSearch && matchesProduct;
+            return matchesRoute && matchesSearch && matchesProduct;
         });
-    }, [customers, customerSearch, productFilter]);
+    }, [customers, customerSearch, routeFilter, productFilter]);
 
     const productSummary = useMemo(() => {
         const summary = {};
@@ -121,11 +136,12 @@ export default function AgentDeliveriesPage() {
     useEffect(() => {
         let isActive = true;
         fetchAssignedDeliveries()
-            .then(({ date, customers: assignedCustomers, products: availableProducts }) => {
+            .then(({ date, customers: assignedCustomers, products: availableProducts, routes: availableRoutes }) => {
                 if (!isActive) return;
                 setDeliveryDate(date);
                 setCustomers(assignedCustomers);
                 setProducts(availableProducts);
+                setRoutes(availableRoutes);
                 setQuantities(getInitialQuantities(assignedCustomers));
             })
             .catch(loadError => {
@@ -280,6 +296,24 @@ export default function AgentDeliveriesPage() {
                         onChange={event => setCustomerSearch(event.target.value)}
                     />
                 </label>
+                {routes.length > 0 && (
+                    <label className="agent-delivery-filter">
+                        Filter by route
+                        <select
+                            className="form-control"
+                            value={routeFilter}
+                            onChange={event => setRouteFilter(event.target.value)}
+                        >
+                            <option value="">All routes</option>
+                            {routes.map(route => (
+                                <option key={route.id} value={String(route.id)}>{route.name}</option>
+                            ))}
+                            {customers.some(customer => !customer.route_id) && (
+                                <option value={UNASSIGNED_ROUTE}>No route</option>
+                            )}
+                        </select>
+                    </label>
+                )}
                 <label className="agent-delivery-filter">
                     Filter by product
                     <select
@@ -293,12 +327,13 @@ export default function AgentDeliveriesPage() {
                         ))}
                     </select>
                 </label>
-                {(customerSearch || productFilter) && (
+                {(customerSearch || routeFilter || productFilter) && (
                     <button
                         className="btn btn-secondary"
                         type="button"
                         onClick={() => {
                             setCustomerSearch('');
+                            setRouteFilter('');
                             setProductFilter('');
                         }}
                     >
@@ -318,7 +353,7 @@ export default function AgentDeliveriesPage() {
             ) : filteredCustomers.length === 0 ? (
                 <section className="auth-card">
                     <h2>No matching customers</h2>
-                    <p>Try another search.</p>
+                    <p>Try another route, search, or product.</p>
                 </section>
             ) : filteredCustomers.map(customer => {
                 const visibleItems = customer.items.filter(item => (

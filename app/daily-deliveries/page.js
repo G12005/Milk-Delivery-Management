@@ -3,17 +3,21 @@ import { useState, useEffect, useMemo } from 'react';
 import { showToast } from '../components/Toast';
 import { IconClipboard, IconCheck, IconSquare, IconCheckSquare, IconLoader, IconBarChart } from '../components/Icons';
 
+const UNASSIGNED_ROUTE = '__unassigned__';
+
 export default function DailyDeliveriesPage() {
     const [deliveries, setDeliveries] = useState([]);
     const [customers, setCustomers] = useState([]);
     const [products, setProducts] = useState([]);
     const [agents, setAgents] = useState([]);
+    const [routes, setRoutes] = useState([]);
     const [loading, setLoading] = useState(true);
     const [savingRowKey, setSavingRowKey] = useState(null);
 
     const [filterDate, setFilterDate] = useState(new Date().toISOString().split('T')[0]);
     const todayStr = new Date().toISOString().split('T')[0];
     const [filterAgent, setFilterAgent] = useState('');
+    const [filterRoute, setFilterRoute] = useState('');
     const [filterProduct, setFilterProduct] = useState('');
 
     // Local state for quantities edited by user before or after checking
@@ -23,10 +27,11 @@ export default function DailyDeliveriesPage() {
 
     const fetchData = async () => {
         try {
-            const [custRes, prodRes, agentRes] = await Promise.all([
+            const [custRes, prodRes, agentRes, routeRes] = await Promise.all([
                 fetch('/api/customers?limit=500'),
                 fetch('/api/products'),
-                fetch('/api/agents')
+                fetch('/api/agents'),
+                fetch('/api/routes')
             ]);
             const custData = await custRes.json();
             setCustomers(Array.isArray(custData) ? custData : (custData?.customers || []));
@@ -34,6 +39,8 @@ export default function DailyDeliveriesPage() {
             setProducts(Array.isArray(prodData) ? prodData : []);
             const agentData = await agentRes.json();
             setAgents(Array.isArray(agentData) ? agentData : []);
+            const routeData = await routeRes.json();
+            setRoutes(Array.isArray(routeData) ? routeData : []);
         } catch (e) { console.error(e); }
         setLoading(false);
     };
@@ -135,6 +142,7 @@ export default function DailyDeliveriesPage() {
                 customer_name: cust.name,
                 address: cust.address,
                 phone: cust.phone,
+                route_id: cust.route_id || null,
                 rows: rowItems
             });
         });
@@ -143,15 +151,20 @@ export default function DailyDeliveriesPage() {
     }, [customers, products, deliveries, filterAgent, localQtyMap, addedProductsMap, pendingVerificationMap]);
 
     const filteredAttendanceData = useMemo(() => {
-        if (!filterProduct) return attendanceData;
+        const routeFiltered = !filterRoute
+            ? attendanceData
+            : attendanceData.filter(group => filterRoute === UNASSIGNED_ROUTE
+                ? !group.route_id
+                : String(group.route_id || '') === filterRoute);
+        if (!filterProduct) return routeFiltered;
 
-        return attendanceData
+        return routeFiltered
             .map(group => ({
                 ...group,
                 rows: group.rows.filter(row => String(row.product_id) === String(filterProduct))
             }))
             .filter(group => group.rows.length > 0);
-    }, [attendanceData, filterProduct]);
+    }, [attendanceData, filterRoute, filterProduct]);
 
     const allFlatRows = useMemo(() => {
         return attendanceData.flatMap(g => g.rows);
@@ -314,6 +327,14 @@ export default function DailyDeliveriesPage() {
                     </select>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <label style={{ fontSize: '0.85rem', fontWeight: 600, margin: 0 }}>Route:</label>
+                    <select className="form-control" value={filterRoute} onChange={(e) => setFilterRoute(e.target.value)} style={{ minWidth: 180 }}>
+                        <option value="">All Routes</option>
+                        {routes.map((route) => <option key={route.id} value={route.id}>{route.name}</option>)}
+                        <option value={UNASSIGNED_ROUTE}>No Route</option>
+                    </select>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <label style={{ fontSize: '0.85rem', fontWeight: 600, margin: 0 }}>Product:</label>
                     <select className="form-control" value={filterProduct} onChange={(e) => setFilterProduct(e.target.value)} style={{ minWidth: 180 }}>
                         <option value="">All Products</option>
@@ -345,12 +366,10 @@ export default function DailyDeliveriesPage() {
                                 <td colSpan={4}>
                                     <div className="empty-state">
                                         <div className="icon"><IconClipboard size={40} /></div>
-                                        <h3>{filterProduct
-                                            ? (filterAgent ? 'No deliveries found for this product and agent' : 'No deliveries found for this product')
-                                            : (filterAgent ? 'No customers found for this agent' : 'No customers found')}</h3>
-                                        <p>{filterProduct
-                                            ? 'Select another product or clear the filters'
-                                            : (filterAgent ? 'Select another agent or add customers to get started' : 'Add customers to get started')}</p>
+                                        <h3>{filterProduct || filterAgent || filterRoute
+                                            ? 'No customers match selected filters'
+                                            : 'No customers found'}</h3>
+                                        <p>Choose another route, agent, or product, or add customers.</p>
                                     </div>
                                 </td>
                             </tr>
