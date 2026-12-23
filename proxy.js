@@ -27,7 +27,8 @@ export async function proxy(request) {
 
         if (claims.role === 'agent') {
             const allowedAgentPage = pathname === '/agent-deliveries';
-            const allowedAgentApi = pathname === '/api/agent-deliveries';
+            const allowedAgentApi = pathname === '/api/agent-deliveries'
+                || pathname === '/api/customer-calendar';
             if (pathname === '/') {
                 return NextResponse.redirect(new URL('/agent-deliveries', request.url));
             }

@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { IconBarChart, IconSquare, IconCheckSquare, IconLoader } from '../components/Icons';
+import CustomerDeliveryCalendar from '../components/CustomerDeliveryCalendar';
+import { IconBarChart, IconCalendar, IconSquare, IconCheckSquare, IconLoader } from '../components/Icons';
 
 const UNASSIGNED_ROUTE = '__unassigned__';
 
@@ -60,6 +61,7 @@ export default function AgentDeliveriesPage() {
     const [pendingVerification, setPendingVerification] = useState({});
     const [error, setError] = useState('');
     const [message, setMessage] = useState('');
+    const [calendarCustomer, setCalendarCustomer] = useState(null);
 
     const loadDeliveries = async () => {
         try {
@@ -362,7 +364,26 @@ export default function AgentDeliveriesPage() {
                 const selectedProduct = products.find(product => String(product.id) === productFilter);
                 return (
                 <section className="agent-customer" key={customer.id}>
-                    <h2>{customer.name}</h2>
+                    <div className="agent-customer-heading">
+                        <h2>
+                            <button
+                                type="button"
+                                className="customer-calendar-name"
+                                onClick={() => setCalendarCustomer({ id: customer.id, name: customer.name })}
+                            >
+                                {customer.name}
+                            </button>
+                        </h2>
+                        <button
+                            type="button"
+                            className="btn-icon"
+                            onClick={() => setCalendarCustomer({ id: customer.id, name: customer.name })}
+                            aria-label={`View delivery calendar for ${customer.name}`}
+                            title="View delivery calendar"
+                        >
+                            <IconCalendar size={16} />
+                        </button>
+                    </div>
                     {customer.address && <p>{customer.address}</p>}
                     {customer.items.length === 0 && !productFilter && <p>No products in today’s register.</p>}
                     {productFilter && visibleItems.length === 0 &&
@@ -446,6 +467,12 @@ export default function AgentDeliveriesPage() {
                 </section>
                 );
             })}
+
+            <CustomerDeliveryCalendar
+                customer={calendarCustomer}
+                isOpen={Boolean(calendarCustomer)}
+                onClose={() => setCalendarCustomer(null)}
+            />
 
             {Object.keys(productSummary).length > 0 && (
                 <div style={{ marginTop: 24, padding: 18, background: 'var(--card-bg)', borderRadius: 12, border: '1px solid var(--border)' }}>

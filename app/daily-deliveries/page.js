@@ -1,7 +1,8 @@
 'use client';
 import { useState, useEffect, useMemo } from 'react';
 import { showToast } from '../components/Toast';
-import { IconClipboard, IconCheck, IconSquare, IconCheckSquare, IconLoader, IconBarChart } from '../components/Icons';
+import CustomerDeliveryCalendar from '../components/CustomerDeliveryCalendar';
+import { IconCalendar, IconClipboard, IconCheck, IconSquare, IconCheckSquare, IconLoader, IconBarChart } from '../components/Icons';
 
 const UNASSIGNED_ROUTE = '__unassigned__';
 
@@ -13,6 +14,7 @@ export default function DailyDeliveriesPage() {
     const [routes, setRoutes] = useState([]);
     const [loading, setLoading] = useState(true);
     const [savingRowKey, setSavingRowKey] = useState(null);
+    const [calendarCustomer, setCalendarCustomer] = useState(null);
 
     const [filterDate, setFilterDate] = useState(new Date().toISOString().split('T')[0]);
     const todayStr = new Date().toISOString().split('T')[0];
@@ -398,7 +400,24 @@ export default function DailyDeliveriesPage() {
                                                     color: 'var(--foreground)'
                                                 }}
                                             >
-                                                <div>{group.customer_name}</div>
+                                                <div className="customer-calendar-trigger">
+                                                    <button
+                                                        type="button"
+                                                        className="customer-calendar-name"
+                                                        onClick={() => setCalendarCustomer({ id: group.customer_id, name: group.customer_name })}
+                                                    >
+                                                        {group.customer_name}
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        className="btn-icon"
+                                                        onClick={() => setCalendarCustomer({ id: group.customer_id, name: group.customer_name })}
+                                                        aria-label={`View delivery calendar for ${group.customer_name}`}
+                                                        title="View delivery calendar"
+                                                    >
+                                                        <IconCalendar size={14} />
+                                                    </button>
+                                                </div>
                                                 {group.address && (
                                                     <div style={{ fontSize: '0.78rem', color: 'var(--muted)', fontWeight: 400, marginTop: 2 }}>
                                                         {group.address}
@@ -419,7 +438,24 @@ export default function DailyDeliveriesPage() {
                                         {/* Product Name */}
                                         <td className="daily-register-product-cell" style={{ padding: '10px 16px', fontWeight: 600, color: 'var(--foreground)', fontSize: '0.9rem' }}>
                                             <div className="daily-register-mobile-customer">
-                                                <div>{group.customer_name}</div>
+                                                <div className="customer-calendar-trigger">
+                                                    <button
+                                                        type="button"
+                                                        className="customer-calendar-name"
+                                                        onClick={() => setCalendarCustomer({ id: group.customer_id, name: group.customer_name })}
+                                                    >
+                                                        {group.customer_name}
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        className="btn-icon"
+                                                        onClick={() => setCalendarCustomer({ id: group.customer_id, name: group.customer_name })}
+                                                        aria-label={`View delivery calendar for ${group.customer_name}`}
+                                                        title="View delivery calendar"
+                                                    >
+                                                        <IconCalendar size={14} />
+                                                    </button>
+                                                </div>
                                                 {group.address && (
                                                     <div className="daily-register-mobile-address">{group.address}</div>
                                                 )}
@@ -521,6 +557,11 @@ export default function DailyDeliveriesPage() {
                     </div>
                 </div>
             )}
+            <CustomerDeliveryCalendar
+                customer={calendarCustomer}
+                isOpen={Boolean(calendarCustomer)}
+                onClose={() => setCalendarCustomer(null)}
+            />
         </div>
     );
 }

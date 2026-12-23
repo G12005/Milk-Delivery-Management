@@ -137,6 +137,18 @@ body {
   margin-bottom: 16px;
 }
 
+.agent-customer-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.agent-customer-heading h2 {
+  margin: 0;
+}
+
 .agent-add-product {
   display: grid;
   gap: 8px;
@@ -468,6 +480,33 @@ body {
   cursor: not-allowed;
 }
 
+.customer-calendar-name {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.customer-calendar-name:hover {
+  color: var(--primary);
+  text-decoration: underline;
+}
+
+.customer-calendar-trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.customer-calendar-trigger .btn-icon {
+  width: 28px;
+  height: 28px;
+}
+
 /* ── Form Elements ──────────────────────────────────── */
 .form-group {
   margin-bottom: 14px;
@@ -667,6 +706,10 @@ select.form-control {
   box-shadow: var(--shadow-lg);
   animation: slideUp 0.2s ease;
 }
+
+.customer-calendar-modal {
+  max-width: 860px;
+}
 .modal-header {
   display: flex;
   justify-content: space-between;
@@ -699,6 +742,160 @@ select.form-control {
   gap: 10px;
   justify-content: flex-end;
   margin-top: 20px;
+}
+
+.customer-calendar-navigation {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: -4px 0 14px;
+}
+
+.customer-calendar-navigation h4 {
+  margin: 0;
+  color: var(--foreground);
+  font-size: 1rem;
+}
+
+.customer-calendar-message,
+.customer-calendar-error {
+  margin: 0 0 10px;
+  font-size: 0.9rem;
+}
+
+.customer-calendar-message {
+  color: var(--muted);
+}
+
+.customer-calendar-error {
+  color: var(--danger);
+}
+
+.customer-calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.customer-calendar-weekday {
+  padding: 6px 4px;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.customer-calendar-day {
+  min-width: 0;
+  min-height: 92px;
+  padding: 7px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--foreground);
+  font: inherit;
+  text-align: left;
+}
+
+button.customer-calendar-day {
+  cursor: pointer;
+}
+
+button.customer-calendar-day:hover {
+  border-color: var(--primary-light);
+  background: var(--card-hover);
+}
+
+.customer-calendar-day-empty {
+  background: transparent;
+  border-color: transparent;
+}
+
+.customer-calendar-day.is-today {
+  border-color: var(--primary-light);
+}
+
+.customer-calendar-day.is-selected {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+.customer-calendar-day-number {
+  display: block;
+  margin-bottom: 5px;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.customer-calendar-entry {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  margin-top: 3px;
+  padding: 3px 4px;
+  border-radius: 4px;
+  background: rgba(37, 99, 235, 0.09);
+  font-size: 0.68rem;
+  line-height: 1.25;
+}
+
+.customer-calendar-entry span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.customer-calendar-entry strong {
+  color: var(--primary);
+  font-size: 0.65rem;
+  font-weight: 700;
+}
+
+.customer-calendar-more {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 0.66rem;
+}
+
+.customer-calendar-details {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--background);
+}
+
+.customer-calendar-details h4 {
+  margin: 0 0 8px;
+  color: var(--foreground);
+  font-size: 0.9rem;
+}
+
+.customer-calendar-details p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
+.customer-calendar-details ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.customer-calendar-details li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--foreground);
+  font-size: 0.88rem;
+}
+
+.customer-calendar-details li strong {
+  white-space: nowrap;
 }
 
 /* ── Toast Notification ─────────────────────────────── */
@@ -1009,6 +1206,24 @@ select.form-control {
     max-width: 100%;
     padding: 20px 16px;
     border-radius: 12px;
+  }
+  .customer-calendar-modal {
+    max-height: 92dvh;
+  }
+  .customer-calendar-grid {
+    gap: 2px;
+  }
+  .customer-calendar-day {
+    min-height: 72px;
+    padding: 4px;
+  }
+  .customer-calendar-entry {
+    padding: 2px;
+    font-size: 0.6rem;
+  }
+  .customer-calendar-entry strong,
+  .customer-calendar-more {
+    font-size: 0.58rem;
   }
   .modal-overlay {
     padding: 12px;

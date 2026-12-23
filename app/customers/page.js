@@ -1,8 +1,9 @@
 'use client';
 import { useState, useEffect } from 'react';
 import Modal from '../components/Modal';
+import CustomerDeliveryCalendar from '../components/CustomerDeliveryCalendar';
 import { showToast } from '../components/Toast';
-import { IconChevronUp, IconChevronDown, IconEdit, IconTrash, IconUsers, IconPlus } from '../components/Icons';
+import { IconCalendar, IconChevronUp, IconChevronDown, IconEdit, IconTrash, IconUsers, IconPlus } from '../components/Icons';
 
 export default function CustomersPage() {
     const [customers, setCustomers] = useState([]);
@@ -11,6 +12,7 @@ export default function CustomersPage() {
     const [products, setProducts] = useState([]);
     const [loading, setLoading] = useState(true);
     const [showModal, setShowModal] = useState(false);
+    const [calendarCustomer, setCalendarCustomer] = useState(null);
     const [editing, setEditing] = useState(null);
     const [search, setSearch] = useState('');
     const [filterRoute, setFilterRoute] = useState('');
@@ -275,7 +277,16 @@ export default function CustomersPage() {
                         ) : paginated.map((c, index) => (
                             <tr key={c.id}>
                                 <td>{(safePage - 1) * pageSize + index + 1}</td>
-                                <td style={{ fontWeight: 600 }}>{c.name}</td>
+                                <td style={{ fontWeight: 600 }}>
+                                    <button
+                                        type="button"
+                                        className="customer-calendar-name"
+                                        onClick={() => setCalendarCustomer({ id: c.id, name: c.name })}
+                                        aria-label={`View delivery calendar for ${c.name}`}
+                                    >
+                                        {c.name}
+                                    </button>
+                                </td>
                                 <td>
                                     {c.parsed_subscriptions && c.parsed_subscriptions.length > 0 ? (
                                         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -311,6 +322,12 @@ export default function CustomersPage() {
                                             disabled={customerList.filter((customer) => String(customer?.route_id || '') === String(c?.route_id || '')).findIndex((customer) => customer?.id === c?.id) === customerList.filter((customer) => String(customer?.route_id || '') === String(c?.route_id || '')).length - 1}
                                         ><IconChevronDown size={14} /></button>
                                         <button className="btn-icon" onClick={() => openEdit(c)} title="Edit"><IconEdit size={14} /></button>
+                                        <button
+                                            className="btn-icon"
+                                            onClick={() => setCalendarCustomer({ id: c.id, name: c.name })}
+                                            title={`View delivery calendar for ${c.name}`}
+                                            aria-label={`View delivery calendar for ${c.name}`}
+                                        ><IconCalendar size={14} /></button>
                                         <button className="btn-icon" onClick={() => handleDelete(c.id)} title="Delete"><IconTrash size={14} /></button>
                                     </div>
                                 </td>
@@ -412,6 +429,11 @@ export default function CustomersPage() {
                     </div>
                 </form>
             </Modal>
+            <CustomerDeliveryCalendar
+                customer={calendarCustomer}
+                isOpen={Boolean(calendarCustomer)}
+                onClose={() => setCalendarCustomer(null)}
+            />
         </div>
     );
 }
