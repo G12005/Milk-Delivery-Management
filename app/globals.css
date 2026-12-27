@@ -710,6 +710,28 @@ select.form-control {
 .customer-calendar-modal {
   max-width: 860px;
 }
+.delivery-mismatches-modal {
+  max-width: 960px;
+}
+.delivery-mismatches-description {
+  color: var(--muted);
+  margin: 0 0 14px;
+}
+.delivery-mismatches-table-container {
+  max-height: 55vh;
+  overflow: auto;
+}
+.delivery-mismatches-table {
+  min-width: 680px;
+}
+.delivery-mismatches-actions {
+  align-items: center;
+  justify-content: space-between;
+}
+.delivery-mismatches-actions span {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
 .modal-header {
   display: flex;
   justify-content: space-between;

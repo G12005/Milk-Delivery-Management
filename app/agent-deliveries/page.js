@@ -3,7 +3,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import CustomerDeliveryCalendar from '../components/CustomerDeliveryCalendar';
+import DeliveryMismatchesModal from '../components/DeliveryMismatchesModal';
 import { IconBarChart, IconCalendar, IconSquare, IconCheckSquare, IconLoader } from '../components/Icons';
+import { getDeliveryMismatch } from '../lib/delivery-mismatches.mjs';
 
 const UNASSIGNED_ROUTE = '__unassigned__';
 
@@ -62,6 +64,7 @@ export default function AgentDeliveriesPage() {
     const [error, setError] = useState('');
     const [message, setMessage] = useState('');
     const [calendarCustomer, setCalendarCustomer] = useState(null);
+    const [showMismatches, setShowMismatches] = useState(false);
 
     const loadDeliveries = async () => {
         try {
@@ -133,7 +136,30 @@ export default function AgentDeliveriesPage() {
             }))
     ), [filteredCustomers, productFilter, pendingVerification]);
 
+    const mismatchRows = useMemo(() => visibleItems.flatMap(({ customer, item, key, isVerified }) => {
+        const currentQuantity = quantities[key] ?? item.quantity;
+        const mismatch = getDeliveryMismatch({
+            productIsSubscribed: item.subscribed_quantity != null,
+            subscribedQuantity: item.subscribed_quantity,
+            currentQuantity,
+        });
+        return mismatch.isMismatch ? [{
+            rowKey: key,
+            customer_name: customer.name,
+            product_name: item.product_name,
+            subscribed_qty: item.subscribed_quantity,
+            qty: currentQuantity,
+            is_verified: isVerified,
+            isVerified,
+            ...mismatch,
+            customer,
+            item,
+            key,
+        }] : [];
+    }), [visibleItems, quantities]);
+
     const pendingItems = visibleItems.filter(row => !row.isVerified);
+    const pendingMismatchCount = mismatchRows.filter(row => !row.is_verified).length;
 
     useEffect(() => {
         let isActive = true;
@@ -179,6 +205,7 @@ export default function AgentDeliveriesPage() {
             delivered: false,
             delivery_id: null,
             submitted_at: null,
+            subscribed_quantity: null,
         };
         setCustomers(previous => previous.map(item => item.id === customerId
             ? { ...item, items: [...item.items, newItem] }
@@ -225,8 +252,9 @@ export default function AgentDeliveriesPage() {
         }
     };
 
-    const handleVerifyAll = async () => {
-        if (pendingItems.length === 0) return;
+    const handleVerifyAll = async (rows = pendingItems) => {
+        const rowsToVerify = rows.filter(row => !row.isVerified);
+        if (rowsToVerify.length === 0) return;
         setVerifyingAll(true);
         setError('');
         setMessage('');
@@ -235,7 +263,7 @@ export default function AgentDeliveriesPage() {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    items: pendingItems.map(({ customer, item, key }) => ({
+                    items: rowsToVerify.map(({ customer, item, key }) => ({
                         customer_id: customer.id,
                         product_id: item.product_id,
                         quantity: isEmptyQuantity(quantities[key]) ? 0 : quantities[key],
@@ -275,13 +303,20 @@ export default function AgentDeliveriesPage() {
                     <p className="agent-date">Date: {formatDeliveryDate(deliveryDate)}</p>
                     <p>Only customers assigned to your account appear here.</p>
                 </div>
-                <div style={{ display: 'flex', gap: 10 }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
                     <button
                         className="btn btn-primary"
-                        onClick={handleVerifyAll}
+                        onClick={() => handleVerifyAll()}
                         disabled={pendingItems.length === 0 || verifyingAll}
                     >
                         {verifyingAll ? 'Verifying…' : `✓ Verify All Pending (${pendingItems.length})`}
+                    </button>
+                    <button
+                        className="btn btn-secondary"
+                        type="button"
+                        onClick={() => setShowMismatches(true)}
+                    >
+                        Show Mismatches ({mismatchRows.length})
                     </button>
                     <button className="btn btn-secondary" onClick={signOut}>Sign out</button>
                 </div>
@@ -472,6 +507,14 @@ export default function AgentDeliveriesPage() {
                 customer={calendarCustomer}
                 isOpen={Boolean(calendarCustomer)}
                 onClose={() => setCalendarCustomer(null)}
+            />
+            <DeliveryMismatchesModal
+                isOpen={showMismatches}
+                onClose={() => setShowMismatches(false)}
+                rows={mismatchRows}
+                pendingCount={pendingMismatchCount}
+                isVerifying={verifyingAll}
+                onVerifyAll={() => handleVerifyAll(mismatchRows)}
             />
 
             {Object.keys(productSummary).length > 0 && (

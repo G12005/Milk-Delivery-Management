@@ -2,7 +2,9 @@
 import { useState, useEffect, useMemo } from 'react';
 import { showToast } from '../components/Toast';
 import CustomerDeliveryCalendar from '../components/CustomerDeliveryCalendar';
+import DeliveryMismatchesModal from '../components/DeliveryMismatchesModal';
 import { IconCalendar, IconClipboard, IconCheck, IconSquare, IconCheckSquare, IconLoader, IconBarChart } from '../components/Icons';
+import { getDeliveryMismatch } from '../lib/delivery-mismatches.mjs';
 
 const UNASSIGNED_ROUTE = '__unassigned__';
 
@@ -14,7 +16,9 @@ export default function DailyDeliveriesPage() {
     const [routes, setRoutes] = useState([]);
     const [loading, setLoading] = useState(true);
     const [savingRowKey, setSavingRowKey] = useState(null);
+    const [verifyingAll, setVerifyingAll] = useState(false);
     const [calendarCustomer, setCalendarCustomer] = useState(null);
+    const [showMismatches, setShowMismatches] = useState(false);
 
     const [filterDate, setFilterDate] = useState(new Date().toISOString().split('T')[0]);
     const todayStr = new Date().toISOString().split('T')[0];
@@ -96,6 +100,8 @@ export default function DailyDeliveriesPage() {
                 items = [{ product_id: null, quantity: 0 }];
             }
 
+            const subscribedProductIds = new Set(items.map(item => String(item?.product_id)));
+
             // include any user-added products for this customer
             const added = (addedProductsMap && addedProductsMap[cust.id]) || [];
             if (added.length > 0) {
@@ -124,6 +130,13 @@ export default function DailyDeliveriesPage() {
                 const currentQty = (localQtyMap && localQtyMap[rowKey] !== undefined)
                     ? localQtyMap[rowKey]
                     : (existingDoc ? parseFloat(existingDoc.quantity) : (parseFloat(sub.quantity) || 0));
+                const subscribedQty = sub.quantity || 0;
+                const mismatch = getDeliveryMismatch({
+                    productIsSubscribed: sub.product_id == null
+                        || subscribedProductIds.has(String(sub.product_id)),
+                    subscribedQuantity: subscribedQty,
+                    currentQuantity: currentQty,
+                });
 
                 return {
                     rowKey,
@@ -132,8 +145,9 @@ export default function DailyDeliveriesPage() {
                     product_id: sub.product_id,
                     product_name: prod.name || sub.product_name || 'No Product Subscribed',
                     rate: prod.price || sub.price || 0,
-                    subscribed_qty: sub.quantity || 0,
+                    subscribed_qty: subscribedQty,
                     qty: currentQty,
+                    ...mismatch,
                     is_verified: !!existingDoc && !pendingVerificationMap[rowKey],
                     db_id: existingDoc ? existingDoc.id : null,
                 };
@@ -175,6 +189,9 @@ export default function DailyDeliveriesPage() {
     const flatRows = useMemo(() => {
         return filteredAttendanceData.flatMap(g => g.rows);
     }, [filteredAttendanceData]);
+
+    const mismatchRows = useMemo(() => flatRows.filter(row => row.isMismatch), [flatRows]);
+    const pendingMismatchCount = mismatchRows.filter(row => !row.is_verified).length;
 
     // Product totals summary for footer
     const productSummary = useMemo(() => {
@@ -254,10 +271,10 @@ export default function DailyDeliveriesPage() {
         setSavingRowKey(null);
     };
 
-    const handleVerifyAll = async () => {
-        const unverifiedRows = flatRows.filter(r => !r.is_verified);
+    const handleVerifyAll = async (rows = flatRows) => {
+        const unverifiedRows = rows.filter(r => !r.is_verified);
         if (unverifiedRows.length === 0) {
-            showToast('All displayed deliveries are already verified!');
+            showToast('All selected deliveries are already verified!');
             return;
         }
 
@@ -269,6 +286,7 @@ export default function DailyDeliveriesPage() {
             rate: r.rate
         }));
 
+        setVerifyingAll(true);
         try {
             const response = await fetch('/api/daily-deliveries', {
                 method: 'POST',
@@ -285,6 +303,8 @@ export default function DailyDeliveriesPage() {
             await fetchDeliveries();
         } catch (e) {
             showToast('Error bulk verifying deliveries', 'error');
+        } finally {
+            setVerifyingAll(false);
         }
     };
 
@@ -299,9 +319,12 @@ export default function DailyDeliveriesPage() {
                     <h2>Daily Attendance Register</h2>
                     <p>Track daily product deliveries per customer with instant verification</p>
                 </div>
-                <div className="daily-register-header-actions" style={{ display: 'flex', gap: 10 }}>
-                    <button className="btn btn-primary" onClick={handleVerifyAll} disabled={flatRows.length === 0}>
+                <div className="daily-register-header-actions" style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                    <button className="btn btn-primary" onClick={() => handleVerifyAll()} disabled={flatRows.length === 0 || verifyingAll}>
                         ✓ Verify All Pending ({flatRows.length - verifiedCount})
+                    </button>
+                    <button className="btn btn-secondary" onClick={() => setShowMismatches(true)}>
+                        Show Mismatches ({mismatchRows.length})
                     </button>
                 </div>
             </div>
@@ -561,6 +584,14 @@ export default function DailyDeliveriesPage() {
                 customer={calendarCustomer}
                 isOpen={Boolean(calendarCustomer)}
                 onClose={() => setCalendarCustomer(null)}
+            />
+            <DeliveryMismatchesModal
+                isOpen={showMismatches}
+                onClose={() => setShowMismatches(false)}
+                rows={mismatchRows}
+                pendingCount={pendingMismatchCount}
+                isVerifying={verifyingAll}
+                onVerifyAll={() => handleVerifyAll(mismatchRows)}
             />
         </div>
     );

@@ -86,6 +86,7 @@ export async function GET() {
                     product_id: subscription.product_id,
                     product_name: product?.name || 'Product',
                     unit: product?.unit || 'packet',
+                    subscribed_quantity: Number(subscription.quantity ?? 0),
                     quantity: existing
                         ? Number(existing.quantity ?? 0)
                         : Number(subscription.quantity ?? 0),
@@ -102,6 +103,7 @@ export async function GET() {
                         product_id: delivery.product_id,
                         product_name: product?.name || 'Product',
                         unit: product?.unit || 'packet',
+                        subscribed_quantity: null,
                         quantity: Number(delivery.quantity),
                         delivered: true,
                         delivery_id: delivery.$id,
