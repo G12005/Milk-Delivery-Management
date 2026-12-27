@@ -92,8 +92,8 @@ export default function DailyDeliveriesPage() {
                 items = [...cust.parsed_subscriptions];
             } else if (cust.subscribed_product_id) {
                 items = [{ product_id: cust.subscribed_product_id, quantity: cust.subscribed_quantity || 1.0 }];
-            } else if (prodList.length > 0) {
-                items = [{ product_id: prodList[0].id, quantity: 1.0 }];
+            } else if (prodList.length >= 0) {
+                items = [{ product_id: null, quantity: 0 }];
             }
 
             // include any user-added products for this customer
@@ -101,7 +101,7 @@ export default function DailyDeliveriesPage() {
             if (added.length > 0) {
                 items = items.concat(added.map(a => ({ product_id: a.product_id, quantity: a.qty })));
             }
-
+            
             // ensure any deliveries present in DB for this customer but not in subscription/items are included
             const custDeliveries = deliveryList.filter(d => String(d?.customer_id) === String(cust.id));
             const itemProductIds = new Set(items.map(it => String(it?.product_id)));
@@ -123,16 +123,16 @@ export default function DailyDeliveriesPage() {
 
                 const currentQty = (localQtyMap && localQtyMap[rowKey] !== undefined)
                     ? localQtyMap[rowKey]
-                    : (existingDoc ? parseFloat(existingDoc.quantity) : (parseFloat(sub.quantity) || 1.0));
+                    : (existingDoc ? parseFloat(existingDoc.quantity) : (parseFloat(sub.quantity) || 0));
 
                 return {
                     rowKey,
                     customer_id: cust.id,
                     customer_name: cust.name,
                     product_id: sub.product_id,
-                    product_name: prod.name || sub.product_name || 'Milk Product',
+                    product_name: prod.name || sub.product_name || 'No Product Subscribed',
                     rate: prod.price || sub.price || 0,
-                    subscribed_qty: sub.quantity || 1.0,
+                    subscribed_qty: sub.quantity || 0,
                     qty: currentQty,
                     is_verified: !!existingDoc && !pendingVerificationMap[rowKey],
                     db_id: existingDoc ? existingDoc.id : null,
@@ -477,7 +477,7 @@ export default function DailyDeliveriesPage() {
                                             <input
                                                 className="form-control"
                                                 type="number"
-                                                step="0.5"
+                                                step="1"
                                                 min="0"
                                                 style={{ width: 80, margin: '0 auto', textAlign: 'center', fontWeight: 700 }}
                                                 value={row.qty}
