@@ -1,6 +1,7 @@
 import { getDatabases, DATABASE_ID, COLLECTIONS, Query, ID } from '@/lib/appwrite';
 import { NextResponse } from 'next/server';
 import { authorizeRole } from '@/lib/auth-session';
+import { aggregateDeliveryBillItems } from '@/app/lib/bill-generator.mjs';
 
 export async function GET(request) {
     const { response } = await authorizeRole('admin');
@@ -59,25 +60,7 @@ export async function POST(request) {
             return NextResponse.json({ error: 'No deliveries found for this period' }, { status: 400 });
         }
 
-        // Group by product_id and rate
-        const groups = {};
-        deliveriesRes.documents.forEach(d => {
-            const rate = parseFloat(d.rate);
-            const qty = parseFloat(d.quantity);
-            const key = `${d.product_id}_${rate}`;
-            if (!groups[key]) {
-                groups[key] = {
-                    product_id: d.product_id,
-                    rate,
-                    total_qty: 0,
-                    amount: 0
-                };
-            }
-            groups[key].total_qty += qty;
-            groups[key].amount += qty * rate;
-        });
-
-        const itemsList = Object.values(groups);
+        const itemsList = aggregateDeliveryBillItems(deliveriesRes.documents);
         const totalAmount = itemsList.reduce((sum, item) => sum + item.amount, 0);
 
         // 2. Create Bill Document
