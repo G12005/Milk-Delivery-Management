@@ -1,6 +1,7 @@
 import { getDatabases, DATABASE_ID, COLLECTIONS, Query } from '@/lib/appwrite';
 import { NextResponse } from 'next/server';
 import { authorizeRole } from '@/lib/auth-session';
+import { isInternalInvoice } from '@/app/lib/bill-records.mjs';
 
 export async function GET(request, { params }) {
     const { response } = await authorizeRole('admin');
@@ -13,6 +14,9 @@ export async function GET(request, { params }) {
         try {
             billDoc = await db.getDocument(DATABASE_ID, COLLECTIONS.BILLS, id);
         } catch {
+            return NextResponse.json({ error: 'Bill not found' }, { status: 404 });
+        }
+        if (!isInternalInvoice(billDoc)) {
             return NextResponse.json({ error: 'Bill not found' }, { status: 404 });
         }
 
@@ -78,6 +82,10 @@ export async function DELETE(request, { params }) {
     try {
         const { id } = await params;
         const db = getDatabases();
+        const bill = await db.getDocument(DATABASE_ID, COLLECTIONS.BILLS, id);
+        if (!isInternalInvoice(bill)) {
+            return NextResponse.json({ error: 'Bill not found' }, { status: 404 });
+        }
 
         // Find and delete all bill items for this bill
         const itemsRes = await db.listDocuments(DATABASE_ID, COLLECTIONS.BILL_ITEMS, [Query.equal('bill_id', id), Query.limit(500)]);

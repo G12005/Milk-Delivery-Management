@@ -2,6 +2,7 @@ import { getDatabases, DATABASE_ID, COLLECTIONS, Query, ID } from '@/lib/appwrit
 import { NextResponse } from 'next/server';
 import { authorizeRole } from '@/lib/auth-session';
 import { aggregateDeliveryBillItems } from '@/app/lib/bill-generator.mjs';
+import { isInternalInvoice } from '@/app/lib/bill-records.mjs';
 
 export async function GET(request) {
     const { response } = await authorizeRole('admin');
@@ -12,7 +13,7 @@ export async function GET(request) {
         const status = searchParams.get('status');
         const db = getDatabases();
 
-        const queries = [Query.orderDesc('$createdAt'), Query.limit(100)];
+        const queries = [Query.orderDesc('$createdAt'), Query.limit(500)];
         if (customerId) queries.push(Query.equal('customer_id', customerId));
         if (status) queries.push(Query.equal('status', status));
 
@@ -24,7 +25,9 @@ export async function GET(request) {
         const customerMap = {};
         customersRes.documents.forEach(c => customerMap[c.$id] = c);
 
-        const bills = billsRes.documents.map(b => {
+        const bills = billsRes.documents
+            .filter(isInternalInvoice)
+            .map(b => {
             const cust = customerMap[b.customer_id] || {};
             return {
                 id: b.$id,
@@ -72,6 +75,7 @@ export async function POST(request) {
                 customer_id,
                 period_start,
                 period_end,
+                record_type: 'invoice',
                 total_amount: totalAmount,
                 paid_amount: 0,
                 status: 'pending'

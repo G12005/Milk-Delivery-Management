@@ -1,6 +1,7 @@
 import { getDatabases, DATABASE_ID, COLLECTIONS, Query } from '@/lib/appwrite';
 import { NextResponse } from 'next/server';
 import { authorizeRole } from '@/lib/auth-session';
+import { isInternalInvoice } from '@/app/lib/bill-records.mjs';
 
 export async function GET() {
     const { response } = await authorizeRole('admin');
@@ -24,7 +25,8 @@ export async function GET() {
                 db.listDocuments(DATABASE_ID, COLLECTIONS.PAYMENTS, [Query.greaterThanEqual('payment_date', thirtyDaysAgoStr), Query.limit(500)])
             ]);
 
-        const totalDue = pendingBillsRes.documents.reduce((sum, b) => {
+        const pendingBills = pendingBillsRes.documents.filter(isInternalInvoice);
+        const totalDue = pendingBills.reduce((sum, b) => {
             return sum + (parseFloat(b.total_amount) - parseFloat(b.paid_amount || 0));
         }, 0);
 
@@ -37,7 +39,7 @@ export async function GET() {
             total_products: products.total,
             total_agents: agents.total,
             total_routes: routes.total,
-            pending_bills: pendingBillsRes.total,
+            pending_bills: pendingBills.length,
             total_due: totalDue,
             today_deliveries: todayDeliveries.total,
             payments_last_30_days: recentPaymentsTotal,

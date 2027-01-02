@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import Modal from '../components/Modal';
 import { showToast } from '../components/Toast';
 import { IconCreditCard } from '../components/Icons';
@@ -10,31 +10,70 @@ export default function PaymentsPage() {
     const [bills, setBills] = useState([]);
     const [bankAccounts, setBankAccounts] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [loadError, setLoadError] = useState('');
+    const [page, setPage] = useState(1);
+    const [totalPayments, setTotalPayments] = useState(0);
     const [showModal, setShowModal] = useState(false);
     const [form, setForm] = useState({
         bill_id: '', customer_id: '', amount: '', mode: 'cash',
         bank_account_id: '', payment_date: new Date().toISOString().split('T')[0], notes: '',
     });
 
-    const fetchData = async () => {
-        try {
-            const [payRes, custRes, billRes, bankRes] = await Promise.all([
-                fetch('/api/payments'), fetch('/api/customers?limit=500'),
-                fetch('/api/bills?status=pending'), fetch('/api/bank-accounts'),
-            ]);
-            const payData = await payRes.json();
-            setPayments(Array.isArray(payData) ? payData : []);
-            const custData = await custRes.json();
-            setCustomers(Array.isArray(custData) ? custData : (custData?.customers || []));
-            const billData = await billRes.json();
-            setBills(Array.isArray(billData) ? billData : []);
-            const bankData = await bankRes.json();
-            setBankAccounts(Array.isArray(bankData) ? bankData : []);
-        } catch (e) { console.error(e); }
-        setLoading(false);
-    };
+    const fetchData = useCallback(async (requestedPage) => {
+        const payRes = await fetch(`/api/payments?page=${requestedPage}`);
+        const payData = await payRes.json();
+        if (!payRes.ok) throw new Error(payData.error || 'Failed to load payment records');
 
-    useEffect(() => { fetchData(); }, []);
+        const fetchOptionalData = async (url) => {
+            const response = await fetch(url);
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error || `Request failed: ${url}`);
+            return data;
+        };
+        const optionalResults = await Promise.allSettled([
+            fetchOptionalData('/api/customers?limit=500'),
+            fetchOptionalData('/api/bills?status=pending'),
+            fetchOptionalData('/api/bank-accounts')
+        ]);
+        const optionalResponses = optionalResults.map((result) => {
+            if (result.status === 'fulfilled') return result.value;
+            console.warn('Optional payment form data unavailable:', result.reason);
+            return null;
+        });
+        const [custData, billData, bankData] = optionalResponses;
+        return { payData, custData, billData, bankData };
+    }, []);
+
+    const applyFetchedData = useCallback(({ payData, custData, billData, bankData }) => {
+        setLoadError('');
+        setPayments(payData.payments);
+        setTotalPayments(payData.total);
+        setPage(payData.page);
+        setCustomers(Array.isArray(custData) ? custData : (custData?.customers || []));
+        setBills(Array.isArray(billData) ? billData : []);
+        setBankAccounts(Array.isArray(bankData) ? bankData : []);
+    }, []);
+
+    const handleFetchError = useCallback((error) => {
+        console.error(error);
+        setPayments([]);
+        setLoadError('Unable to load payment records. Try again.');
+    }, []);
+
+    useEffect(() => {
+        fetchData(1)
+            .then(applyFetchedData)
+            .catch(handleFetchError)
+            .finally(() => setLoading(false));
+    }, [applyFetchedData, fetchData, handleFetchError]);
+
+    const loadPage = (requestedPage) => {
+        setLoading(true);
+        fetchData(requestedPage)
+            .then(applyFetchedData)
+            .catch(handleFetchError)
+            .finally(() => setLoading(false));
+    };
 
     const onBillChange = (billId) => {
         const bill = bills.find((b) => String(b.id) === billId);
@@ -49,7 +88,7 @@ export default function PaymentsPage() {
     const handleSubmit = async (e) => {
         e.preventDefault();
         try {
-            await fetch('/api/payments', {
+            const response = await fetch('/api/payments', {
                 method: 'POST', headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     ...form,
@@ -57,13 +96,17 @@ export default function PaymentsPage() {
                     bank_account_id: form.bank_account_id || null,
                 }),
             });
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.error || 'Failed to record payment');
             showToast('Payment recorded');
             setShowModal(false);
-            fetchData();
+            setLoading(true);
+            await fetchData(1).then(applyFetchedData).catch(handleFetchError).finally(() => setLoading(false));
         } catch (e) { showToast('Error recording payment', 'error'); }
     };
 
-    const totalReceived = payments.reduce((s, p) => s + parseFloat(p.amount), 0);
+    const pageTotal = payments.reduce((s, p) => s + parseFloat(p.amount), 0);
+    const totalPages = Math.max(1, Math.ceil(totalPayments / 100));
 
     if (loading) return <div className="spinner" />;
 
@@ -82,7 +125,7 @@ export default function PaymentsPage() {
 
             <div className="filters-bar">
                 <div style={{ marginLeft: 'auto', fontSize: '0.9rem', color: 'var(--muted)' }}>
-                    Total Received: <strong style={{ color: '#34d399', fontSize: '1.05rem' }}>₹{totalReceived.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</strong>
+                    Page Total: <strong style={{ color: '#34d399', fontSize: '1.05rem' }}>₹{pageTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</strong>
                 </div>
             </div>
 
@@ -101,12 +144,14 @@ export default function PaymentsPage() {
                         </tr>
                     </thead>
                     <tbody>
-                        {payments.length === 0 ? (
+                        {loadError ? (
+                            <tr><td colSpan={8}><div className="empty-state">{loadError}</div></td></tr>
+                        ) : payments.length === 0 ? (
                             <tr><td colSpan={8}><div className="empty-state"><div className="icon"><IconCreditCard size={40} /></div><h3>No payments recorded</h3></div></td></tr>
                         ) : payments.map((p) => (
                             <tr key={p.id}>
                                 <td>{p.payment_date}</td>
-                                <td style={{ fontWeight: 600 }}>{p.customer_name}</td>
+                                <td style={{ fontWeight: 600 }}>{p.customer_name || p.customer_id}</td>
                                 <td>{p.bill_id ? `#${p.bill_id}` : '—'}</td>
                                 <td style={{ fontSize: '0.82rem' }}>{p.period_start && p.period_end ? `${p.period_start} → ${p.period_end}` : '—'}</td>
                                 <td style={{ fontWeight: 700, color: '#34d399' }}>₹{parseFloat(p.amount).toFixed(2)}</td>
@@ -117,6 +162,11 @@ export default function PaymentsPage() {
                         ))}
                     </tbody>
                 </table>
+            </div>
+            <div className="filters-bar" style={{ justifyContent: 'center', gap: '1rem' }}>
+                <button className="btn btn-secondary" disabled={page <= 1 || loading} onClick={() => loadPage(page - 1)}>Previous</button>
+                <span>Page {page} of {totalPages} ({totalPayments} payments)</span>
+                <button className="btn btn-secondary" disabled={page >= totalPages || loading} onClick={() => loadPage(page + 1)}>Next</button>
             </div>
 
             <Modal isOpen={showModal} onClose={() => setShowModal(false)} title="Record Payment">

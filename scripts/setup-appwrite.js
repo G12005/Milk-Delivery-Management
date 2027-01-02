@@ -118,15 +118,20 @@ const schema = [
         ]
     },
     {
-        id: 'bills',
-        name: 'Bills',
+        id: 'external_bills',
+        name: 'Bills and External Bill References',
         attributes: [
-            { key: 'customer_id', type: 'string', size: 36, required: true },
-            { key: 'period_start', type: 'string', size: 10, required: true },
-            { key: 'period_end', type: 'string', size: 10, required: true },
-            { key: 'total_amount', type: 'float', required: true },
-            { key: 'paid_amount', type: 'float', required: false, default: 0 },
-            { key: 'status', type: 'enum', elements: ['pending', 'partial', 'paid'], required: false, default: 'pending' }
+            { key: 'request_id', type: 'string', size: 36, required: false },
+            { key: 'customer_id', type: 'string', size: 24, required: false },
+            { key: 'customer_name', type: 'string', size: 255, required: false },
+            { key: 'period_start', type: 'string', size: 10, required: false },
+            { key: 'period_end', type: 'string', size: 10, required: false },
+            { key: 'bill_id', type: 'string', size: 255, required: false },
+            { key: 'bill_url', type: 'string', size: 2048, required: false },
+            { key: 'record_type', type: 'enum', elements: ['invoice', 'external'], required: false },
+            { key: 'total_amount', type: 'float', required: false },
+            { key: 'paid_amount', type: 'float', required: false },
+            { key: 'status', type: 'enum', elements: ['pending', 'partial', 'paid'], required: false }
         ]
     },
     {

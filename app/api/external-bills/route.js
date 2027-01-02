@@ -1,6 +1,7 @@
 import { getDatabases, DATABASE_ID, COLLECTIONS, Query } from '@/lib/appwrite';
 import { authorizeRole } from '@/lib/auth-session';
 import { isSafeBillUrl } from '@/app/lib/bill-generator.mjs';
+import { isInternalInvoice } from '@/app/lib/bill-records.mjs';
 import { NextResponse } from 'next/server';
 
 const REQUEST_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -13,7 +14,8 @@ function isValidDate(value) {
 }
 
 function matchesRecord(record, input) {
-    return record.request_id === input.requestId
+    return !isInternalInvoice(record)
+        && record.request_id === input.requestId
         && record.customer_id === input.customerId
         && record.customer_name === input.customerName
         && record.period_start === input.periodStart
@@ -32,7 +34,9 @@ export async function GET() {
             COLLECTIONS.EXTERNAL_BILLS,
             [Query.orderDesc('$createdAt'), Query.limit(500)],
         );
-        return NextResponse.json(result.documents.map(document => ({
+        return NextResponse.json(result.documents
+            .filter(document => !isInternalInvoice(document))
+            .map(document => ({
             id: document.$id,
             ...document,
         })));
@@ -63,7 +67,7 @@ export async function POST(request) {
         billUrl,
     } = input || {};
     if (!REQUEST_ID_PATTERN.test(requestId || '')
-        || typeof customerId !== 'string' || !customerId || customerId.length > 36
+        || typeof customerId !== 'string' || !customerId || customerId.length > 24
         || typeof customerName !== 'string' || !customerName || customerName.length > 255
         || !isValidDate(periodStart) || !isValidDate(periodEnd) || periodStart > periodEnd
         || typeof billId !== 'string' || !billId.trim() || billId.length > 255
@@ -73,6 +77,7 @@ export async function POST(request) {
 
     const db = getDatabases();
     const document = {
+        record_type: 'external',
         request_id: requestId,
         customer_id: customerId,
         customer_name: customerName,
